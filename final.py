@@ -1,13 +1,21 @@
 # Run with: streamlit run final.py
 """
-Name:
+Name: Anders Savage
 CS230: Section 5
 Data: Global Power Plant Database (6 countries)
-URL:
-Description:
+URL: https://renewable-energy-explorer-cs230.streamlit.app
+Description: This code develops an app to sort through a csv file that is about renewable energy sources, it creates 3 different visuals, 
+one about how many plants are in each country, one about the percentage of capacity in each country, and one about the competition that is in each country
+also in each question and visual you are able to select and parse through your options about countries and sources of energy to highlight specific parts like hydro in the uk
+finally youre able to develop a watchlist of potential competitors and upload them to a csv to be able to do further reaseach into them as a competitor
 LLM(s) used: Claude
 References:
 """
+#[DEPLOY]
+# Link: https://renewable-energy-explorer-cs230.streamlit.app
+# I created a github account and added in all my files, I did not find this very intuitive and had to do some troubleshooting
+# with claude, but once i got it into the github i connected it to the streamlit app website and it made me a full website with my code and working streamlit website
+#There was one issue were it wasnt loading originally but i had mistyped my file name and when i retype it, the app fully loaded and looked as it did on the local host originally and everything is now working on it
 
 import csv
 import os
@@ -19,6 +27,11 @@ DATA_FILE = "power_plants_6_countries.csv"
 WATCHLIST_FILE = "watchlist.csv"
 
 # ---------- Load the data ----------
+#[INPUT_CHECK] Identify & explain
+#This try and except reads my csv file and if it does not find it, it will catch the error and provide information about the error,
+#ex: if there is a csv not in the folder it gives this error message   st.error("Could not find the data file. Put " + DATA_FILE + " in the same folder as this app.")
+#without this line if the program recieved a bad csv or no file in the right directory then the program would crash with a filenotfounderror but this prevents it.
+#there is also a few if statements that it will help catch like if there is no country selected for q1 an if will catch it if len(chosen) == 0 for the country and throw out a message that asks you to select a country
 try:
     df = pd.read_csv(DATA_FILE)
 except FileNotFoundError:
@@ -38,6 +51,10 @@ renewables = df[df["primary_fuel"].isin(renewable_fuels)]
 
 
 # ---------- Chart function (used by Q1, Q2 and Q3) ----------
+#[REUSE_FUNC] Identify & explain
+#This function develops a bar chart to show specific data for each of my three questions, its reused in all of the questions so around lines 133, 173, and 204, it creates a bar chart for each of those,
+#it has two default parameters, horizontal = false, and color="#2e8b57" they are kept default for q1 and then changed the color in q2 and in q3 it goes to horizontal=True
+#For example in q1 were counting plants per country and it gives vertical bars that sort by the largest first so in this example the United Kingdom would be shown first as its the largest
 def show_bar_chart(data, title, category_label, value_label, horizontal=False, color="#2e8b57"):
     # Sort largest first
     data = data.sort_values(ascending=False)
@@ -57,11 +74,21 @@ def show_bar_chart(data, title, category_label, value_label, horizontal=False, c
 
 
 # ---------- Country summary function ----------
-def summarize_countries(plants):
-    return {c: {"Plants": len(g), "Total capacity (GW)": round(g["capacity_mw"].sum() / 1000, 1),
-                "Average plant size (MW)": round(g["capacity_mw"].mean(), 1)}
-            for c, g in plants.groupby("country_long")}
-
+#[AI_REWRITE] Revise / Rewrite - I rewrote this function to make easier for me to understand, the way it was originally writen was too compact so i broke it up into more parts
+# so i could better understand it, it ultimately does the exact same task and gives the same output just in a more broken up way 
+#def summarize_countries(plants):
+ #   return {c: {"Plants": len(g), "Total capacity (GW)": round(g["capacity_mw"].sum() / 1000, 1),
+ #               "Average plant size (MW)": round(g["capacity_mw"].mean(), 1)}
+  #          for c, g in plants.groupby("country_long")}
+def summarize_countries(plants): #defines the function that takes the plants data
+    result = {} #creates an empty dictionary
+    for country, group in plants.groupby("country_long"): #loop through every country once per country
+        result[country] = { #makes a new entry for the country
+            "Plants": len(group), #counts plants in this country aka the rows
+            "Total capacity (GW)": round(group["capacity_mw"].sum() / 1000, 1), #adds up the MW and converts to GW by dividing total MW / 1000 to get GW and rounds
+            "Average plant size (MW)": round(group["capacity_mw"].mean(), 1), #gets the average MW per plant and then rounds
+        }
+    return result #returns the finished dictionary
 
 # ---------- Watchlist functions ----------
 def save_to_watchlist(owner, country, fuel, capacity):
@@ -184,9 +211,20 @@ else:
 
     # Let the investor save a competitor to keep an eye on
     pick = st.selectbox("Save a competitor to your watchlist", top_owners.index)
+    #[FILE_IO]- Augment
+    # This code uses the button add to watchlist, if you select a company that youre interested in watching going forward
+    #it saves the company information and uploads it to a csv file so you can further invistigate it
+    # I augmented the ai code by adding in a condition that checks if the company has already been added 
+    #if it has been added it gives you a messages that its already in your watchlist this is to avoid any duplicates in your csv upload.
+
     if st.button("Add to watchlist"):
-        save_to_watchlist(pick, country, fuel, top_owners[pick])
-        st.success("Saved " + pick + " to your watchlist.")
+        watchlist = load_watchlist()
+        already_saved = watchlist is not None and pick in watchlist["owner"].values
+        if already_saved:
+            st.info(pick + " is already on your watchlist.")
+        else:
+            save_to_watchlist(pick, country, fuel, top_owners[pick])
+            st.success("Saved " + pick + " to your watchlist.")
 
 # ---------- Watchlist ----------
 st.header("My Watchlist")
